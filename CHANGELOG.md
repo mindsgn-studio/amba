@@ -17,6 +17,8 @@ All notable changes to Amba are documented here.
 
 ### Fixed
 
+- Removed the unused `i18n` entry from `mygo.json`. There is no `locales/`
+  directory, and `mygo build` failed because it expected one.
 - `mygo.json` `updates.github` pointed at `mindsgn-studio/intunja`; it now
   points at `mindsgn-studio/amba`, matching the update public key and the
   release repository.

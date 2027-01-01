@@ -7,10 +7,6 @@
   "publisher": "Phumzile Studio",
   "license": "AGPL-3.0-or-later",
   "out": "build",
-  "i18n": {
-    "dir": "locales",
-    "source": "en"
-  },
   "linux": {
     "maintainer": "Phumzile Studio",
     "categories": []
