@@ -1,4 +1,6 @@
 audiobooks
-.mygo
 models
+.mygo
+build
 .DS_Store
+.freebuff

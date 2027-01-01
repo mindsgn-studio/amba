@@ -1,0 +1,127 @@
+name: Auto release
+
+# On every push to main (each merge): if the mygo.json version changed and
+# desktop-v<version> does not exist yet, create the tag and a published
+# release, then dispatch release.yml on that tag to build and attach the
+# packages. Merges without a version bump, or whose tag already exists, are
+# skipped. Manual tagging (git push desktop-v*) still works.
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: auto-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  decide:
+    runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.decide.outputs.release }}
+      version: ${{ steps.decide.outputs.version }}
+      tag: ${{ steps.decide.outputs.tag }}
+      reason: ${{ steps.decide.outputs.reason }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Decide whether to cut a release
+        id: decide
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          before=""
+          if [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ] \
+            && git cat-file -e "$BEFORE_SHA:mygo.json" 2>/dev/null; then
+            before="$(git show "$BEFORE_SHA:mygo.json" | python3 -c 'import json, sys; print(json.load(sys.stdin).get("version", ""))')"
+          fi
+          after="$(python3 -c 'import json; print(json.load(open("mygo.json")).get("version", ""))')"
+          tag="desktop-v${after}"
+          release="false"
+          reason=""
+          if [ -z "$after" ]; then
+            reason="no version in mygo.json"
+          elif [ "$after" = "$before" ]; then
+            reason="version unchanged (${after})"
+          elif git ls-remote --exit-code --tags origin "refs/tags/${tag}" > /dev/null 2>&1; then
+            reason="tag ${tag} already exists"
+          else
+            release="true"
+            reason="version ${before:-none} -> ${after}"
+          fi
+          {
+            echo "release=${release}"
+            echo "version=${after}"
+            echo "tag=${tag}"
+            echo "reason=${reason}"
+          } >> "$GITHUB_OUTPUT"
+      - name: Summarize decision
+        run: |
+          if [ "${{ steps.decide.outputs.release }}" = "true" ]; then
+            echo "Creating release ${{ steps.decide.outputs.tag }} and dispatching the Release workflow." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No release for this push (reason: ${{ steps.decide.outputs.reason }}, version: ${{ steps.decide.outputs.version }})." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  tag:
+    needs: decide
+    if: needs.decide.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.decide.outputs.tag }}
+      VERSION: ${{ needs.decide.outputs.version }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Extract release notes from CHANGELOG.md
+        run: |
+          set -euo pipefail
+          python3 - "$VERSION" > release-notes.md <<'PY'
+          import re, sys
+          version = sys.argv[1]
+          text = open("CHANGELOG.md").read()
+          start = re.search(rf"^## \[?{re.escape(version)}\]?.*$", text, re.M)
+          if not start:
+              print(f"Amba {version}")
+              sys.exit(0)
+          rest = text[start.end():]
+          nxt = re.search(r"^## ", rest, re.M)
+          print(text[start.start(): start.end() + (nxt.start() if nxt else len(rest))].strip())
+          PY
+          test -s release-notes.md
+      - name: Create release
+        run: |
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            gh release create "$TAG" --target "${{ github.sha }}" \
+              --title "Amba $VERSION" --notes-file release-notes.md
+          fi
+      # Creating a published release normally creates the tag ref too; push
+      # it explicitly only if it is still missing. A GITHUB_TOKEN tag push
+      # does not trigger release.yml by itself; dispatch it explicitly on
+      # the new tag (next step).
+      - name: Push the release tag if missing
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" > /dev/null 2>&1; then
+            echo "tag $TAG already exists; nothing to push."
+          else
+            git tag -a "$TAG" -m "Release $TAG"
+            git push origin "$TAG"
+          fi
+      - name: Dispatch Release workflow on the new tag
+        run: gh workflow run release.yml --ref "$TAG"
+      - name: Summarize
+        run: |
+          echo "Created release $TAG and dispatched release.yml. Packages will be attached to it." >> "$GITHUB_STEP_SUMMARY"
