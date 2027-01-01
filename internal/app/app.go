@@ -3,6 +3,7 @@
 package app
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -26,6 +27,7 @@ type Config struct {
 	ModelDir    string
 	ModelsDir   string
 	ModelURL    string
+	UpdateURL   string
 }
 
 // DefaultConfig finds the project's folders and the user's cache folder.
@@ -41,6 +43,7 @@ func DefaultConfig() Config {
 		ModelDir:    filepath.Join(root, "models", "sherpa-onnx-whisper-tiny.en"),
 		ModelsDir:   filepath.Join(root, "models"),
 		ModelURL:    DefaultModelURL,
+		UpdateURL:   DefaultUpdateURL,
 	}
 }
 
@@ -61,6 +64,9 @@ func (c Config) withDefaults() Config {
 	if c.ModelURL == "" {
 		c.ModelURL = defaults.ModelURL
 	}
+	if c.UpdateURL == "" {
+		c.UpdateURL = defaults.UpdateURL
+	}
 	return c
 }
 
@@ -71,8 +77,14 @@ type App struct {
 	cache       *store.Store
 	progress    *library.ProgressStore
 	transcriber *transcribe.Service
+	deps        dependencyInstaller
+	updates     updateChecker
+	version     string
+	startCancel context.CancelFunc
 	router      *ui.Router
 	window      *mygo.Window
+
+	splash splashState
 
 	books         []library.Book
 	covers        map[string]ui.ImageSource
@@ -95,15 +107,19 @@ func New(config Config) (*App, error) {
 		return nil, fmt.Errorf("create app cache: %w", err)
 	}
 
+	transcriber := transcribe.New(transcribe.Config{
+		ModelDir:  config.ModelDir,
+		ModelsDir: config.ModelsDir,
+		ModelURL:  config.ModelURL,
+	}, cache)
 	application := &App{
-		config:   config,
-		cache:    cache,
-		progress: library.NewProgressStore(cache),
-		transcriber: transcribe.New(transcribe.Config{
-			ModelDir:  config.ModelDir,
-			ModelsDir: config.ModelsDir,
-			ModelURL:  config.ModelURL,
-		}, cache),
+		config:        config,
+		cache:         cache,
+		progress:      library.NewProgressStore(cache),
+		transcriber:   transcriber,
+		deps:          modelDependencies{service: transcriber},
+		updates:       newUpdateChecker(config.UpdateURL),
+		version:       mygo.App.Version(),
 		router:        ui.NewRouter("/"),
 		covers:        make(map[string]ui.ImageSource),
 		progressCache: make(map[string]library.Progress),
@@ -121,14 +137,22 @@ func (a *App) Attach(window *mygo.Window) {
 	})
 }
 
-// Start begins loading the library. The loading screen shows until it is
-// ready.
+// Start shows the splash screen and runs its background work. The splash
+// fades out and the library opens when the work is done.
 func (a *App) Start() {
-	a.refresh(true)
+	a.startSplash()
+	ctx, cancel := context.WithCancel(context.Background())
+	a.startCancel = cancel
+	go a.prepareStartup(ctx)
 }
 
-// Close stops playback and saves the current book's progress.
+// Close stops background startup, playback and saves the current book's
+// progress.
 func (a *App) Close() {
+	if a.startCancel != nil {
+		a.startCancel()
+		a.startCancel = nil
+	}
 	a.closeSession(true)
 }
 
@@ -174,30 +198,36 @@ func (a *App) enforceRoute() {
 	a.reader = newReaderState()
 }
 
-func (a *App) refresh(initial bool) {
+// refresh rescans the library while the library screen is shown.
+func (a *App) refresh() {
 	if a.scanning {
 		return
 	}
 	a.scanning = true
 	a.scanStage = "Looking for audiobooks…"
-	if initial {
-		a.router.Replace("/")
-	}
 
 	go func() {
-		books, err := library.Scan(a.config.LibraryRoot)
-		books = a.applyAttachments(books)
+		books, err := a.scanBooks()
 		a.Update(func() {
-			a.books = books
-			a.booksErr = err
-			a.covers = decodeCovers(books)
-			a.progressCache = a.loadProgress(books)
-			a.scanning = false
-			if initial {
-				a.router.Replace("/library")
-			}
+			a.applyBooks(books, err)
 		})
 	}()
+}
+
+// scanBooks finds books on disk and applies saved EPUB attachments.
+func (a *App) scanBooks() ([]library.Book, error) {
+	books, err := library.Scan(a.config.LibraryRoot)
+	return a.applyAttachments(books), err
+}
+
+// applyBooks publishes a scan result to the screens. It runs on the main
+// thread.
+func (a *App) applyBooks(books []library.Book, err error) {
+	a.books = books
+	a.booksErr = err
+	a.covers = decodeCovers(books)
+	a.progressCache = a.loadProgress(books)
+	a.scanning = false
 }
 
 func (a *App) loadProgress(books []library.Book) map[string]library.Progress {

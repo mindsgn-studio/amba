@@ -2,6 +2,21 @@
 
 All notable changes to Amba are documented here.
 
+## [0.5.0] - 2027-01-02
+
+### Added
+
+- Splash screen at startup: the Amba logo sits in the center with a status
+  line for the background work. Startup finds the audiobooks, downloads the
+  speech model dependencies when they are missing (with progress), checks an
+  update link and then fades out to the library. The update link is a mock
+  link for now (`Config.UpdateURL`, default
+  `https://updates.amba.example/amba/latest.json`); a failed dependency
+  download or update check does not block the library.
+- Splash tests with a fake dependency installer, fake update checker and the
+  MyGo headless tester, plus tests for the HTTP update checker and version
+  comparison.
+
 ## [0.4.0] - 2027-01-01
 
 ### Added

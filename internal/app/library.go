@@ -38,7 +38,7 @@ func (a *App) libraryHeader(c *ui.Context) {
 			ui.Spinner(c)
 		}
 		if ui.Button(c, "Refresh").Disabled(a.scanning).Clicked() {
-			a.refresh(false)
+			a.refresh()
 		}
 	})
 }
@@ -58,7 +58,7 @@ func (a *App) libraryError(c *ui.Context) {
 		ui.Text(c, a.booksErr.Error()).FontSize(13).TextColor(theme.TextMuted).TextAlign(ui.Center).MaxWidth(520)
 		ui.Text(c, "Looked in "+a.config.LibraryRoot).FontSize(12).TextColor(theme.TextMuted).TextAlign(ui.Center)
 		if ui.PrimaryButton(c, "Try again").Clicked() {
-			a.refresh(false)
+			a.refresh()
 		}
 	})
 }
@@ -69,7 +69,7 @@ func (a *App) libraryEmpty(c *ui.Context) {
 		ui.Text(c, "Your shelf is empty").FontSize(20).Bold()
 		ui.Text(c, "Put audiobooks in "+a.config.LibraryRoot).FontSize(13).TextColor(theme.TextMuted).TextAlign(ui.Center)
 		if ui.PrimaryButton(c, "Scan again").Clicked() {
-			a.refresh(false)
+			a.refresh()
 		}
 	})
 }
