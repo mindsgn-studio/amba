@@ -26,8 +26,8 @@ m = re.search(r"\n  tag:\n(.*?)(?=\n  [a-z-]+:\n|\Z)", auto, re.S)
 assert m, "auto-release tag job not found"
 job = m.group(1)
 for needle in ("contents: write", "actions: write",
-               'git config user.name "github-actions[bot]"',
-               'git config user.email "41898282+github-actions[bot]@users.noreply.github.com"',
+               'git config user.name "mindsgn"',
+               'git config user.email "zookid@protonmail.com"',
                'git push origin "$TAG"', "gh workflow run release.yml"):
     assert needle in job, f"auto-release tag job missing: {needle}"
 rel = pathlib.Path(".github/workflows/release.yml").read_text()
@@ -46,7 +46,7 @@ assert pub and "GH_REPO:" in pub.group(1), "desktop-publish must set GH_REPO for
 assert 'ls-remote --exit-code --tags origin' in job, "tag push must skip an already-existing tag"
 # The speech engine uses cgo, so each OS builds its own targets on its own
 # runner. Check that all supported targets are built.
-for needle in ('darwin/arm64,darwin/amd64,darwin/universal',
+for needle in ('darwin/universal,darwin/arm64,darwin/amd64',
                'windows/amd64', 'linux/amd64', 'linux/arm64',
                'aarch64-linux-gnu-gcc'):
     assert needle in rel, f"release.yml missing supported target: {needle}"

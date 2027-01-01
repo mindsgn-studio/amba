@@ -1,10 +1,10 @@
-name: Auto release
+name: Auto release (desktop)
 
 # On every push to main (each merge): if the mygo.json version changed and
-# desktop-v<version> does not exist yet, create the tag and a published
-# release, then dispatch release.yml on that tag to build and attach the
-# packages. Merges without a version bump, or whose tag already exists, are
-# skipped. Manual tagging (git push desktop-v*) still works.
+# desktop-v<version> does not exist yet, create the tag + published
+# release, then dispatch release.yml on that tag to build and attach assets.
+# Merges without a version bump, or whose tag already exists, are skipped.
+# Manual tagging (scripts/github-release.sh, git push desktop-v*) still works.
 
 on:
   push:
@@ -30,43 +30,17 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - name: Decide whether to cut a release
+      - name: Decide whether to cut a desktop release
         id: decide
         env:
           BEFORE_SHA: ${{ github.event.before }}
-        run: |
-          set -euo pipefail
-          before=""
-          if [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ] \
-            && git cat-file -e "$BEFORE_SHA:mygo.json" 2>/dev/null; then
-            before="$(git show "$BEFORE_SHA:mygo.json" | python3 -c 'import json, sys; print(json.load(sys.stdin).get("version", ""))')"
-          fi
-          after="$(python3 -c 'import json; print(json.load(open("mygo.json")).get("version", ""))')"
-          tag="desktop-v${after}"
-          release="false"
-          reason=""
-          if [ -z "$after" ]; then
-            reason="no version in mygo.json"
-          elif [ "$after" = "$before" ]; then
-            reason="version unchanged (${after})"
-          elif git ls-remote --exit-code --tags origin "refs/tags/${tag}" > /dev/null 2>&1; then
-            reason="tag ${tag} already exists"
-          else
-            release="true"
-            reason="version ${before:-none} -> ${after}"
-          fi
-          {
-            echo "release=${release}"
-            echo "version=${after}"
-            echo "tag=${tag}"
-            echo "reason=${reason}"
-          } >> "$GITHUB_OUTPUT"
+        run: scripts/release-decide.sh "$BEFORE_SHA" "${{ github.sha }}" >> "$GITHUB_OUTPUT"
       - name: Summarize decision
         run: |
           if [ "${{ steps.decide.outputs.release }}" = "true" ]; then
-            echo "Creating release ${{ steps.decide.outputs.tag }} and dispatching the Release workflow." >> "$GITHUB_STEP_SUMMARY"
+            echo "Creating desktop release ${{ steps.decide.outputs.tag }} and dispatching the Release workflow." >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "No release for this push (reason: ${{ steps.decide.outputs.reason }}, version: ${{ steps.decide.outputs.version }})." >> "$GITHUB_STEP_SUMMARY"
+            echo "No desktop release for this push (reason: ${{ steps.decide.outputs.reason }}, version: ${{ steps.decide.outputs.version }})." >> "$GITHUB_STEP_SUMMARY"
           fi
 
   tag:
@@ -112,8 +86,8 @@ jobs:
       # the new tag (next step).
       - name: Push the release tag if missing
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "mindsgn"
+          git config user.email "zookid@protonmail.com"
           if git ls-remote --exit-code --tags origin "refs/tags/$TAG" > /dev/null 2>&1; then
             echo "tag $TAG already exists; nothing to push."
           else
@@ -124,4 +98,4 @@ jobs:
         run: gh workflow run release.yml --ref "$TAG"
       - name: Summarize
         run: |
-          echo "Created release $TAG and dispatched release.yml. Packages will be attached to it." >> "$GITHUB_STEP_SUMMARY"
+          echo "Created public release $TAG and dispatched release.yml. Desktop builds (Windows/macOS/Linux) will upload assets to it." >> "$GITHUB_STEP_SUMMARY"

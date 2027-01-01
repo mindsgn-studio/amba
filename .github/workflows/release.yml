@@ -2,8 +2,8 @@ name: Release
 
 on:
   # workflow_dispatch lets auto-release.yml dispatch this workflow on a
-  # newly created tag: tags created with GITHUB_TOKEN do not trigger push
-  # workflows, but dispatch events are exempt from that rule.
+  # newly created desktop tag: tags created with GITHUB_TOKEN do not
+  # trigger push workflows, but dispatch events are exempt from that rule.
   workflow_dispatch:
   push:
     tags:
@@ -30,13 +30,11 @@ jobs:
       - name: MyGo native UI check
         run: go tool mygo vet
       - name: Test with race detector
-        run: go test -race ./...
-      - name: Build
-        run: CGO_ENABLED=1 go build ./...
+        run: CGO_ENABLED=1 go test -race ./...
 
   desktop-prepare:
     if: startsWith(github.ref_name, 'desktop-v')
-    needs: test
+    needs: [test]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -86,9 +84,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: macOS, os: macos-latest }
-          - { name: Windows, os: windows-latest }
-          - { name: Linux, os: ubuntu-latest }
+          - { name: macOS, os: macos-latest, platform: "darwin/universal,darwin/arm64,darwin/amd64" }
+          - { name: Windows, os: windows-latest, platform: "windows/amd64" }
+          - { name: Linux, os: ubuntu-latest, platform: "linux/amd64,linux/arm64" }
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -97,7 +95,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
-      - name: Install NSIS and osslsigncode for the Windows installers and signing
+      - name: Install NSIS and osslsigncode, for the Windows installers and signing
         if: matrix.name == 'Windows'
         run: choco install nsis osslsigncode --no-progress
       - name: Install the ARM64 Linux cross compiler
@@ -163,41 +161,26 @@ jobs:
               c.setdefault("windows", {})["certificate"] = os.environ["WINDOWS_CERTIFICATE_FILE"]
           json.dump(c, open(p, "w"), indent=2)
           PY
-      - name: Build macOS packages
-        if: matrix.name == 'macOS'
-        env:
-          CGO_ENABLED: "1"
-        run: go tool mygo build -platform "darwin/arm64,darwin/amd64,darwin/universal" -o dist
-      - name: Build Windows packages
-        if: matrix.name == 'Windows'
-        env:
-          CGO_ENABLED: "1"
-          MYGO_WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
-        run: go tool mygo build -platform "windows/amd64" -o dist
-      - name: Build Linux packages
-        if: matrix.name == 'Linux'
-        env:
-          CGO_ENABLED: "1"
-        run: |
-          set -euo pipefail
-          go tool mygo build -platform linux/amd64 -o dist
-          CC=aarch64-linux-gnu-gcc go tool mygo build -platform linux/arm64 -o dist
-      - name: Upload packages to the release
+      - name: Build and upload to the release
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
+          CGO_ENABLED: "1"
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+          MYGO_WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
         run: |
           set -euo pipefail
-          mapfile -t files < <(find dist -type f \( \
-            -name '*.dmg' -o -name '*-setup-*.exe' -o -name '*.deb' \
-            -o -name '*.rpm' -o -name '*.tar.gz' -o -name 'PKGBUILD' \
-            -o -name 'install.sh' -o -name 'install.ps1' \) | sort)
-          if [ "${#files[@]}" -eq 0 ]; then
-            echo "::error::no packages were built"
+          if [ -z "$MYGO_UPDATER_PRIVATE_KEY" ]; then
+            echo "::error::MYGO_UPDATER_PRIVATE_KEY secret is not set"
             exit 1
           fi
-          gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
+          IFS=',' read -ra targets <<< "${{ matrix.platform }}"
+          for target in "${targets[@]}"; do
+            case "$target" in
+              linux/arm64) CC=aarch64-linux-gnu-gcc go tool mygo build -platform "$target" -upload ;;
+              *) go tool mygo build -platform "$target" -upload ;;
+            esac
+          done
 
   desktop-publish:
     if: startsWith(github.ref_name, 'desktop-v')

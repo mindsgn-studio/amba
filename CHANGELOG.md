@@ -2,6 +2,25 @@
 
 All notable changes to Amba are documented here.
 
+## [0.3.0] - 2027-01-01
+
+### Added
+
+- Update signing in releases: `release.yml` passes the
+  `MYGO_UPDATER_PRIVATE_KEY` repository secret to every build, so each
+  platform ships a signed update archive and an `update-<target>.json`
+  manifest. The build fails without the key.
+- The release workflows follow the same layout as Intunja: one
+  `desktop-build` matrix entry per OS with a single build-and-upload step
+  (`go tool mygo build -upload`), and `auto-release.yml` cuts the tag and
+  release with `scripts/release-decide.sh`.
+
+### Fixed
+
+- `mygo.json` `updates.github` pointed at `mindsgn-studio/intunja`; it now
+  points at `mindsgn-studio/amba`, matching the update public key and the
+  release repository.
+
 ## [0.2.4] - 2027-01-01
 
 ### Added
