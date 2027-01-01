@@ -17,6 +17,9 @@ All notable changes to Amba are documented here.
 
 ### Fixed
 
+- `DEVELOPMENT.md` now tells you to set `CGO_ENABLED=1` for `go run .` and
+  `go tool mygo dev`. MyGo uses `CGO_ENABLED=0` when the variable is not
+  set, and the speech engine needs cgo.
 - Removed the unused `i18n` entry from `mygo.json`. There is no `locales/`
   directory, and `mygo build` failed because it expected one.
 - `mygo.json` `updates.github` pointed at `mindsgn-studio/intunja`; it now

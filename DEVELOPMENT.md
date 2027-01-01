@@ -17,13 +17,16 @@
 ```sh
 go mod download
 go tool mygo doctor     # checks the environment for packaging support
-go run .                # run the app
+CGO_ENABLED=1 go run .  # run the app
 ```
+
+The speech engine uses cgo. Set `CGO_ENABLED=1` for every run, because
+`mygo dev` and `mygo build` use `CGO_ENABLED=0` when the variable is not set.
 
 Run with live reload:
 
 ```sh
-go tool mygo dev
+CGO_ENABLED=1 go tool mygo dev
 ```
 
 ## Code map
