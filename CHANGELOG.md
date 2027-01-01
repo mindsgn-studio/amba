@@ -2,6 +2,21 @@
 
 All notable changes to Amba are documented here.
 
+## [0.4.0] - 2027-01-01
+
+### Added
+
+- Standalone LibriVox scraper (`cmd/librivox-scraper`): it reads the title
+  browse pages through the site's JSON results endpoint, follows the on-page
+  pagination, parses each book page and saves books, authors, genres,
+  keywords, credits, links, chapters and audio URLs to SQLite. It does not
+  download audio. Runs are resumable and support page ranges, a request delay,
+  a book limit and refresh mode.
+- SQLite store (`internal/librivox/store`) with a schema for books, authors,
+  genres, keywords, readers, credits, chapters and links, plus parser, client,
+  store and scraper tests that use saved fixtures and a local HTTP server.
+- Scraper documentation in `docs/librivox-scraper.md`.
+
 ## [0.3.0] - 2027-01-01
 
 ### Added

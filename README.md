@@ -159,6 +159,14 @@ screen asks a package for data, and long work (scanning, transcription,
 alignment) runs off the main thread, publishing results through
 `App.Update`.
 
+## LibriVox scraper
+
+`cmd/librivox-scraper` is a standalone command that scrapes the LibriVox title
+catalog and book pages into SQLite. It saves book data and link URLs only; it
+does not download audio. It is not connected to the desktop app. See
+[docs/librivox-scraper.md](docs/librivox-scraper.md) for the page structure,
+schema and commands.
+
 ## Limits
 
 - Whisper tiny.en is an English, small model: transcription is approximate and
