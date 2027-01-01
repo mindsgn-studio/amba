@@ -57,6 +57,9 @@ func newTestApp(t *testing.T) *App {
 	t.Helper()
 
 	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "audiobooks"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	application, err := New(Config{
 		LibraryRoot: filepath.Join(root, "audiobooks"),
 		CacheRoot:   filepath.Join(root, "cache"),
@@ -130,23 +133,6 @@ func readyReader(application *App, book library.Book, playback Playback) {
 		transcript: testTranscript(),
 		playback:   playback,
 		duration:   20 * time.Second,
-	}
-}
-
-func TestLoadingView(t *testing.T) {
-	application := newTestApp(t)
-	application.scanning = true
-	application.scanStage = "Looking for audiobooks…"
-	application.router.Replace("/")
-
-	tester := ui.NewTester(application.View, 1040, 780)
-	tester.Frame()
-
-	if !tester.HasText("Amba") {
-		t.Error("loading screen does not show the app name")
-	}
-	if !tester.HasText("Looking for audiobooks…") {
-		t.Errorf("loading screen does not show its stage: %q", tester.Texts())
 	}
 }
 

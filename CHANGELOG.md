@@ -2,6 +2,36 @@
 
 All notable changes to Amba are documented here.
 
+## [0.5.0] - 2027-01-02
+
+### Added
+
+- Splash screen at startup: the Amba logo sits in the center with a status
+  line for the background work. Startup finds the audiobooks, downloads the
+  speech model dependencies when they are missing (with progress), checks an
+  update link and then fades out to the library. The update link is a mock
+  link for now (`Config.UpdateURL`, default
+  `https://updates.amba.example/amba/latest.json`); a failed dependency
+  download or update check does not block the library.
+- Splash tests with a fake dependency installer, fake update checker and the
+  MyGo headless tester, plus tests for the HTTP update checker and version
+  comparison.
+
+## [0.4.0] - 2027-01-01
+
+### Added
+
+- Standalone LibriVox scraper (`cmd/librivox-scraper`): it reads the title
+  browse pages through the site's JSON results endpoint, follows the on-page
+  pagination, parses each book page and saves books, authors, genres,
+  keywords, credits, links, chapters and audio URLs to SQLite. It does not
+  download audio. Runs are resumable and support page ranges, a request delay,
+  a book limit and refresh mode.
+- SQLite store (`internal/librivox/store`) with a schema for books, authors,
+  genres, keywords, readers, credits, chapters and links, plus parser, client,
+  store and scraper tests that use saved fixtures and a local HTTP server.
+- Scraper documentation in `docs/librivox-scraper.md`.
+
 ## [0.3.0] - 2027-01-01
 
 ### Added

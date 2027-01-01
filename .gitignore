@@ -4,3 +4,4 @@ models
 build
 .DS_Store
 .freebuff
+librivox.db*

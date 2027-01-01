@@ -9,7 +9,10 @@ It is built with [mygo](https://github.com/egoist/mygo) and Go.
 
 ## The three screens
 
-1. **Loading** — while the app finds the audiobooks on disk.
+1. **Splash** — a centered logo and background status while the app finds the
+   audiobooks on disk, downloads the speech model dependencies when needed and
+   checks the update link (a mock link for now). When the work is done, the
+   splash fades out and the library opens.
 2. **Library** — the books it found, with covers, authors and how far you got
    in each one. Selecting a book opens it.
 3. **Read along** — the book's text, the word currently being read, playback
@@ -158,6 +161,14 @@ The reader never decodes audio itself and the UI never parses books: each
 screen asks a package for data, and long work (scanning, transcription,
 alignment) runs off the main thread, publishing results through
 `App.Update`.
+
+## LibriVox scraper
+
+`cmd/librivox-scraper` is a standalone command that scrapes the LibriVox title
+catalog and book pages into SQLite. It saves book data and link URLs only; it
+does not download audio. It is not connected to the desktop app. See
+[docs/librivox-scraper.md](docs/librivox-scraper.md) for the page structure,
+schema and commands.
 
 ## Limits
 
