@@ -68,9 +68,14 @@ supported by the current speech engine setup.
 
 ## Updates
 
-Amba does not have an in-app updater yet, so `mygo.json` has no `updates`
-section and releases do not sign update files. Add `updates` and an update
-key later when the app supports updates.
+`mygo.json` has an `updates` section pointing at `mindsgn-studio/amba`
+releases (`desktop-v` tags) and holding the update public key. When
+`MYGO_UPDATER_PRIVATE_KEY` holds the matching private key from
+`go tool mygo keygen` (in CI, the repository secret of the same name), each
+build also produces a signed update archive and an `update-<target>.json`
+manifest; a key that does not match `updates.publicKey` fails the build.
+Amba has no in-app updater UI yet, so the signing and feed plumbing is in
+place ahead of the updater itself.
 
 ## Local verification performed
 

@@ -41,7 +41,11 @@ re-run the workflow on the same tag from Actions → Release → Run workflow.
 
 ## Required repository secrets
 
-None are required. Builds run unsigned.
+- `MYGO_UPDATER_PRIVATE_KEY` — the update signing key from
+  `go tool mygo keygen`; the matching public key is `updates.publicKey` in
+  `mygo.json`, and `updates.github` is this repository. The build jobs fail
+  without it, so update archives and `update-<target>.json` manifests are
+  always signed. Never commit the private key.
 
 Optional signing (unsigned builds are made when a secret is absent):
 
@@ -64,8 +68,9 @@ checkout of `mygo.json` from environment variables.
   `origin` remote use that name.
 - Build a signed macOS package and a signed Windows package and test them
   on real machines. These have not been run in this workspace.
-- Amba has no in-app updater yet, so no update key or `updates` section is
-  configured. See `BUILD.md`.
+- The update signing key is configured (`updates` in `mygo.json` plus the
+  `MYGO_UPDATER_PRIVATE_KEY` secret); Amba has no in-app updater UI yet. See
+  `BUILD.md`.
 
 ## GitHub setup
 
@@ -77,7 +82,8 @@ checkout of `mygo.json` from environment variables.
   `linux/amd64` package and keeps it as a workflow artifact for 14 days.
 - `auto-release.yml` runs on every push to `main` and starts a release
   only when the `mygo.json` version changed and the tag does not exist.
-- Required secrets: none. Optional signing secrets are listed above.
+- Required secret: `MYGO_UPDATER_PRIVATE_KEY`. Optional code-signing secrets
+  are listed above.
 
 ## Local scripts
 

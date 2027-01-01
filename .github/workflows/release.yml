@@ -163,21 +163,32 @@ jobs:
               c.setdefault("windows", {})["certificate"] = os.environ["WINDOWS_CERTIFICATE_FILE"]
           json.dump(c, open(p, "w"), indent=2)
           PY
+      - name: Require the update signing key
+        env:
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+        run: |
+          if [ -z "$MYGO_UPDATER_PRIVATE_KEY" ]; then
+            echo "::error::MYGO_UPDATER_PRIVATE_KEY secret is not set: update archives cannot be signed."
+            exit 1
+          fi
       - name: Build macOS packages
         if: matrix.name == 'macOS'
         env:
           CGO_ENABLED: "1"
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
         run: go tool mygo build -platform "darwin/arm64,darwin/amd64,darwin/universal" -o dist
       - name: Build Windows packages
         if: matrix.name == 'Windows'
         env:
           CGO_ENABLED: "1"
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
           MYGO_WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
         run: go tool mygo build -platform "windows/amd64" -o dist
       - name: Build Linux packages
         if: matrix.name == 'Linux'
         env:
           CGO_ENABLED: "1"
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
         run: |
           set -euo pipefail
           go tool mygo build -platform linux/amd64 -o dist
@@ -192,6 +203,7 @@ jobs:
           mapfile -t files < <(find dist -type f \( \
             -name '*.dmg' -o -name '*-setup-*.exe' -o -name '*.deb' \
             -o -name '*.rpm' -o -name '*.tar.gz' -o -name 'PKGBUILD' \
+            -o -name 'update-*.json' \
             -o -name 'install.sh' -o -name 'install.ps1' \) | sort)
           if [ "${#files[@]}" -eq 0 ]; then
             echo "::error::no packages were built"

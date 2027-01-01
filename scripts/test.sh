@@ -50,6 +50,18 @@ for needle in ('darwin/arm64,darwin/amd64,darwin/universal',
                'windows/amd64', 'linux/amd64', 'linux/arm64',
                'aarch64-linux-gnu-gcc'):
     assert needle in rel, f"release.yml missing supported target: {needle}"
+# Update signing: the public key and its repository live in mygo.json, always
+# this repository; the private key is a repo secret passed to every build so
+# mygo build signs the update archives, and the per-target update manifests
+# must be among the uploaded release assets.
+import json as _json
+_updates = _json.load(open("mygo.json")).get("updates", {})
+assert _updates.get("github") == "mindsgn-studio/amba", \
+    f"mygo.json updates.github must be mindsgn-studio/amba, got {_updates.get('github')!r}"
+assert _updates.get("publicKey"), "mygo.json updates.publicKey is not set"
+n_keys = rel.count("secrets.MYGO_UPDATER_PRIVATE_KEY")
+assert n_keys >= 3, f"release.yml must pass MYGO_UPDATER_PRIVATE_KEY to the builds (found {n_keys})"
+assert "-name 'update-*.json'" in rel, "release.yml upload must include update-<target>.json manifests"
 print("auto-release workflow checks passed")
 PY
 
