@@ -2,7 +2,7 @@
   "name": "Amba",
   "slug": "amba",
   "identifier": "phumzile.studio.amba",
-  "version": "0.2.4",
+  "version": "0.3.0",
   "copyright": "© 2026 Phumzile Studio",
   "publisher": "Phumzile Studio",
   "license": "AGPL-3.0-or-later",
@@ -17,7 +17,7 @@
   },
   "updates": {
     "publicKey": "vRHIfqQBc7xZuHKw5FhNqJoZb35BqSm1jXDTpdAvNtc=",
-    "github": "mindsgn-studio/intunja",
+    "github": "mindsgn-studio/amba",
     "tagPrefix": "desktop-v"
   }
 }
